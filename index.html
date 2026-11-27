@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>碰坏了该赔多少</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #e9ecef; color: #1f2328; line-height: 1.6; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 20px 14px 40px; }
+  h1 { font-size: 26px; letter-spacing: 1px; }
+  .lead { color: #4b5560; font-size: 14px; margin: 4px 0 14px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px; border: 1px solid #d3d9df; margin-bottom: 14px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; overflow-wrap: anywhere; }
+  label { font-size: 12px; color: #4b5560; display: block; overflow-wrap: anywhere; }
+  input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid #b7c0c9; border-radius: 6px; width: 100%; min-width: 0; background: #fff; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; }
+  .grid > div { min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+  .grid .w2 { grid-column: span 2; }
+  .bad { border-color: #b3362b !important; background: #fff0ed !important; }
+  button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 6px; border: 1px solid #24527a; background: #24527a; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #24527a; }
+  button.mini { font-size: 12px; padding: 2px 7px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .err { display: none; background: #fff0ed; border: 1px solid #ecb4aa; color: #8e2318; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
+  .muted { color: #66707a; font-size: 12px; overflow-wrap: anywhere; }
+  /* 单据 */
+  .slip { background: #fffdf6; border: 1px solid #d8cfb4; border-radius: 4px; padding: 14px 14px 10px; font-variant-numeric: tabular-nums; box-shadow: 0 2px 0 #e4dcc4; }
+  .slip .ttl { text-align: center; font-weight: 700; letter-spacing: 4px; border-bottom: 2px solid #2b2b2b; padding-bottom: 6px; margin-bottom: 8px; }
+  .item { border-bottom: 1px dashed #cfc5a8; padding: 8px 0 10px; }
+  .item .top { display: grid; grid-template-columns: 26px minmax(0, 1fr) 70px auto; gap: 6px; align-items: end; }
+  .item .no { font-weight: 700; color: #7a6a3a; padding-bottom: 6px; }
+  .item .f { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 6px 0 0 32px; }
+  .item .line { margin: 6px 0 0 32px; font-size: 13px; overflow-wrap: anywhere; }
+  .item .line b { font-size: 15px; }
+  .item .how { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 5px; margin-left: 4px; background: #e7eef5; color: #24527a; }
+  .item .how.fix { background: #dcefe1; color: #1f6b3a; }
+  .item .how.floor { background: #f6e7cf; color: #7a4a0c; }
+  .bar { height: 10px; border-radius: 5px; background: #eee8d6; margin: 5px 0 0 32px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #c49a3c; }
+  .sums { margin-top: 8px; }
+  .sums .sr { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 14px; }
+  .sums .sr span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .sums .sr span:last-child { white-space: nowrap; font-weight: 600; }
+  .sums .sr.ref { font-size: 17px; border-top: 2px solid #2b2b2b; padding-top: 6px; margin-top: 4px; }
+  .sums .sr.claim { color: #b3362b; }
+  .head { background: #1f2f3d; color: #eef3f7; border-color: #1f2f3d; }
+  .head .muted { color: #b9c6d2; }
+  #big { font-size: 16px; overflow-wrap: anywhere; } #big b { font-size: 28px; color: #ffd27a; font-variant-numeric: tabular-nums; }
+  #facts { margin: 10px 0 0 18px; font-size: 13px; } #facts li { margin: 3px 0; overflow-wrap: anywhere; }
+  .tbl { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid #e3e7eb; padding: 5px 6px; text-align: right; white-space: nowrap; } th:nth-child(2), td:nth-child(2), td:last-child, th:last-child { text-align: left; }
+  .sug { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; } .sug span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sug button { flex: none; }
+  canvas { display: block; width: 100%; height: auto; }
+  @media (max-width: 720px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } h1 { font-size: 22px; } .item .f { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; } .item .line, .bar { margin-left: 0; } .item .top { grid-template-columns: 22px minmax(0, 1fr) 56px; } .item .top .del { grid-column: 2 / span 2; justify-self: start; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>碰坏了该赔多少</h1>
+  <p class="lead">在别人家、酒店、租的房子里碰坏了东西，对方报了个价。把碰坏的东西一样一样写上，看「按实际损失」「按折旧」「按买新的」「按当初买的价」各是多少，对方的要价落在哪一档、相当于把东西当成几成新。</p>
+
+  <div class="card">
+    <h2>这件事</h2>
+    <div class="grid">
+      <div class="w2"><label for="label">怎么回事（可空）</label><input id="label" maxlength="30"></div>
+      <div><label for="claim">对方要价（元，可空）</label><input id="claim" inputmode="decimal"></div>
+      <div><label for="offer">你打算出（元，可空）</label><input id="offer" inputmode="decimal"></div>
+      <div><label for="ship">运费/上门费（元，可空）</label><input id="ship" inputmode="decimal"></div>
+      <div><label for="days">停用几天（可空）</label><input id="days" inputmode="numeric"></div>
+      <div class="w2"><label for="perDay">每停用一天的损失（元，可空，比如少租一天）</label><input id="perDay" inputmode="decimal"></div>
+    </div>
+    <div class="row" id="presets"></div>
+    <p class="muted" style="margin-top:8px">价格和年限都是你自己填的；默认和预设是虚构的例子，不是哪家店、哪件商品的真实价格。</p>
+  </div>
+
+  <div class="err" id="error"></div>
+
+  <div class="card head" id="headCard">
+    <h2 id="title">结论</h2>
+    <div id="big"></div>
+    <ul id="facts"></ul>
+  </div>
+
+  <div class="card">
+    <h2>赔偿单（一行一样东西，直接改）</h2>
+    <div class="slip">
+      <div class="ttl">赔 偿 单</div>
+      <div id="items"></div>
+      <div class="row"><button id="addItem" class="ghost">＋ 再加一样</button><span class="muted">1–12 样。「修好要」空着 = 修不了。</span></div>
+      <div class="sums" id="sums"></div>
+    </div>
+  </div>
+
+  <div id="out">
+    <div class="card">
+      <h2>四种算法和对方要价放在一把尺子上</h2>
+      <canvas id="ruler" width="880" height="230"></canvas>
+      <p class="muted">蓝点是四种算法的合计，红线是对方要价，绿线是你打算出的。</p>
+    </div>
+
+    <div class="card" id="sugCard">
+      <h2>代进「你打算出」试试</h2>
+      <div id="sugs"></div>
+    </div>
+
+    <div class="card">
+      <h2>每一样的账</h2>
+      <div class="tbl"><table id="tbl"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>带走</h2>
+      <div class="row">
+        <button id="dlPNG">结果卡 PNG</button><button id="dlCSV" class="ghost">表格 CSV</button><button id="dlMD" class="ghost">文字 MD</button><button id="dlJSON" class="ghost">备份 JSON</button>
+        <button id="reset" class="ghost">恢复默认</button>
+      </div>
+      <p class="muted" style="margin-top:8px">输入会自动存在这台设备的浏览器里，刷新后还在。</p>
+    </div>
+
+    <div class="card">
+      <h2>这页怎么算的、不管什么</h2>
+      <p class="muted">现在买新的 = 现在买同款单价 × 件数。折旧后价值 = 现在买新的 × 还剩几成，还剩几成 = (能用几年 − 用了几年) ÷ 能用几年，但不低于你填的「旧了最少值几成」（用过了年限就按这个下限）。实际损失：能修、而且修好比折旧后价值便宜，就按修好要的钱，否则按折旧后价值。当初买的价 = 买的时候单价 × 件数，有一样没填就不算这一档。运费/上门费和停用损失（天数 × 每天）四种算法都加上。金额按分算，四舍五入到分。<br>「相当于几成新」= (对方要价 − 附加费用) ÷ 全部买新的。<br>不管的：谁有责任、店规或合同怎么写、东西有没有纪念或收藏价值、限量绝版买不到同款、当地法律和司法实践。直线折旧是这页选的算法，不是法定标准；真有争议请和对方协商或咨询专业人士。</p>
+    </div>
+  </div>
+</div>
+
+  <script>
+/* 碰坏了该赔多少 · 计算核心（纯函数，Node 与浏览器共用）
+ * 在别人家、酒店、租房里碰坏了东西，对方报了个价。把碰坏的几样东西一行一行写上（买的时候多少钱、现在买同款多少钱、
+ * 用了几年、大概能用几年、旧了最少还值几成、能不能修），算四种口径各赔多少：
+ *   A 按实际损失：能修且修比折旧价便宜就按修，否则按折旧后价值；
+ *   B 按折旧后价值；C 按现在买新的；D 按当初买的价（每一行都知道才算）。四种都加上附加费用（运费/上门、停用损失）。
+ * 再看对方要价落在哪一档、相当于把东西当成几成新、你打算出的钱差多少。
+ * 精确性：金额按分存整数，折旧用 BigInt 有理数算，四舍五入到分；比较不靠浮点。
+ * 模型假设：直线折旧 + 残值下限（设计选择，不是法定标准）；不判断谁有责任、店规或合同是否有效。 */
+(function (root) {
+  'use strict';
+  const B = BigInt;
+  const MAX_ITEMS = 12, MIN_ITEMS = 1, MAX_MONEY = 10000000, MAX_QTY = 999, MAX_YEARS = 50, MAX_DAYS = 365;
+
+  class InputError extends Error { constructor(msg, field) { super(msg); this.field = field; } }
+
+  /* 金额：元，最多两位小数 → 分（整数）。允许 ¥ 、逗号、末尾「元」 */
+  function parseMoney(v, what, field, allowEmpty) {
+    const t = String(v == null ? '' : v).trim().replace(/^[¥￥]/, '').replace(/元$/, '').replace(/[,，\s]/g, '');
+    if (t === '') { if (allowEmpty) return null; throw new InputError(what + '没填', field); }
+    if (!/^\d{1,8}(\.\d{1,2})?$/.test(t)) throw new InputError(what + '「' + String(v).slice(0, 14) + '」看不懂：填金额（元），最多两位小数，比如 680 或 93.5', field);
+    const [a, b = ''] = t.split('.');
+    const c = Number(a) * 100 + Number((b + '00').slice(0, 2));
+    if (c > MAX_MONEY * 100) throw new InputError(what + '不能超过 ' + MAX_MONEY.toLocaleString('en-US') + ' 元', field);
+    return c;
+  }
+  /* 年：最多一位小数 → 十分之一年（整数） */
+  function parseYears(v, what, field, lo) {
+    const t = String(v == null ? '' : v).trim().replace(/年$/, '').trim();
+    if (t === '') throw new InputError(what + '没填', field);
+    if (!/^\d{1,2}(\.\d)?$/.test(t)) throw new InputError(what + '「' + String(v).slice(0, 12) + '」看不懂：填年数，最多一位小数，比如 3 或 0.5', field);
+    const n = Math.round(Number(t) * 10);
+    if (n < lo || n > MAX_YEARS * 10) throw new InputError(what + '要在 ' + (lo / 10) + '–' + MAX_YEARS + ' 年之间', field);
+    return n;
+  }
+  function parseIntIn(v, what, field, lo, hi, allowEmpty) {
+    const t = String(v == null ? '' : v).trim().replace(/[,，\s]/g, '').replace(/[件个天%％]$/, '');
+    if (t === '') { if (allowEmpty) return null; throw new InputError(what + '没填', field); }
+    if (!/^\d{1,6}$/.test(t)) throw new InputError(what + '「' + String(v).slice(0, 12) + '」看不懂：填整数', field);
+    const n = Number(t);
+    if (n < lo || n > hi) throw new InputError(what + '要在 ' + lo + '–' + hi + ' 之间', field);
+    return n;
+  }
+
+  function parse(s) {
+    if (!s || typeof s !== 'object') throw new InputError('输入为空', 'label');
+    const label = String(s.label == null ? '' : s.label).trim();
+    if (label.length > 30) throw new InputError('这件事的名字最多 30 个字', 'label');
+    const items = Array.isArray(s.items) ? s.items : [];
+    if (items.length < MIN_ITEMS || items.length > MAX_ITEMS) throw new InputError('要写 ' + MIN_ITEMS + '–' + MAX_ITEMS + ' 样东西（现在 ' + items.length + ' 样）', 'items');
+    const I = items.map((x, i) => {
+      const w = '第 ' + (i + 1) + ' 样';
+      if (!x || typeof x !== 'object') throw new InputError(w + '的数据坏了', 'name-' + i);
+      const name = String(x.name == null ? '' : x.name).trim();
+      if (!name) throw new InputError(w + '没写是什么', 'name-' + i);
+      if (name.length > 20) throw new InputError(w + '的名字最多 20 个字', 'name-' + i);
+      const qty = parseIntIn(x.qty, w + '的件数', 'qty-' + i, 1, MAX_QTY);
+      const buy = parseMoney(x.buy, w + '买的时候单价', 'buy-' + i, true);
+      const now = parseMoney(x.now, w + '现在买同款单价', 'now-' + i);
+      if (now === 0) throw new InputError(w + '现在买同款单价不能是 0', 'now-' + i);
+      const used = parseYears(x.used, w + '用了几年', 'used-' + i, 0);
+      const life = parseYears(x.life, w + '能用几年', 'life-' + i, 1);
+      const floor = parseIntIn(x.floor, w + '旧了最少值几成（%）', 'floor-' + i, 0, 100);
+      const fix = parseMoney(x.fix, w + '修好要多少', 'fix-' + i, true);
+      return { i, name, qty, buy, now, used, life, floor, fix };
+    });
+    const ship = parseMoney(s.ship, '运费/上门费', 'ship', true) || 0;
+    const days = parseIntIn(s.days, '停用几天', 'days', 0, MAX_DAYS, true) || 0;
+    const perDay = parseMoney(s.perDay, '每停用一天的损失', 'perDay', true) || 0;
+    const claim = parseMoney(s.claim, '对方要价', 'claim', true);
+    const offer = parseMoney(s.offer, '你打算出', 'offer', true);
+    return { label, items: I, ship, days, perDay, claim, offer };
+  }
+
+  /* —— 小工具 —— */
+  function divRound(num, den) { return (2n * num + den) / (2n * den); } /* 非负 BigInt，四舍五入 */
+  function money(c) { /* 分 → 「1,234」或「93.75」 */
+    if (c == null) return '—';
+    const neg = c < 0; const a = Math.abs(c); const y = Math.floor(a / 100), f = a % 100;
+    return (neg ? '-' : '') + y.toLocaleString('en-US') + (f ? '.' + String(f).padStart(2, '0') : '');
+  }
+  const yuan = (c) => '¥' + money(c);
+  function pct1(num, den) { /* num/den 的百分比，一位小数（非负） */
+    if (den === 0) return '—';
+    const t = divRound(B(num) * 1000n, B(den));
+    return (t / 10n) + '.' + (t % 10n) + '%';
+  }
+  const yrs = (t) => (t / 10) + ' 年';
+
+  /* 一行的折旧后价值（分）：now×qty × max(floor/100, (life−used)/life)，四舍五入到分 */
+  function depOf(it) {
+    const repl = B(it.now) * B(it.qty);
+    const remain = it.used >= it.life ? 0 : it.life - it.used;
+    /* 比较 remain/life 与 floor/100 → remain×100 vs floor×life */
+    const useFloor = B(it.floor) * B(it.life) >= B(remain) * 100n;
+    const num = useFloor ? repl * B(it.floor) * B(it.life) : repl * B(remain) * 100n;
+    const den = 100n * B(it.life);
+    return { dep: Number(divRound(num, den)), useFloor, remain };
+  }
+
+  function calculate(s) {
+    const P = parse(s);
+    const rows = P.items.map((it) => {
+      const repl = it.now * it.qty, orig = it.buy == null ? null : it.buy * it.qty;
+      const d = depOf(it);
+      let actual, how;
+      if (it.fix == null) { actual = d.dep; how = '修不了，按折旧'; }
+      else if (it.fix < d.dep) { actual = it.fix; how = '按修'; }
+      else { actual = d.dep; how = '修比折旧还贵，按折旧'; }
+      return { i: it.i, name: it.name, qty: it.qty, orig, repl, dep: d.dep, useFloor: d.useFloor, worn: it.used >= it.life,
+        newPct: pct1(d.dep, repl), fix: it.fix, actual, how, used: it.used, life: it.life, floor: it.floor };
+    });
+    const sum = (f) => rows.reduce((a, r) => a + r[f], 0);
+    const extraDays = P.days * P.perDay;
+    const extra = P.ship + extraDays;
+    const sumRepl = sum('repl'), sumDep = sum('dep'), sumAct = sum('actual');
+    const origKnown = rows.every((r) => r.orig != null);
+    const sumOrig = origKnown ? sum('orig') : null;
+    const ways = [
+      { k: 'A', name: '按实际损失', base: sumAct, total: sumAct + extra, note: '能修且更便宜就按修，否则按折旧' },
+      { k: 'B', name: '按折旧后价值', base: sumDep, total: sumDep + extra, note: '用了几年就扣几年，最少留残值' },
+      { k: 'C', name: '按现在买新的', base: sumRepl, total: sumRepl + extra, note: '一样一样重新买同款' },
+      { k: 'D', name: '按当初买的价', base: sumOrig, total: origKnown ? sumOrig + extra : null, note: origKnown ? '买的时候花了多少' : '有一样没填买入价，算不了' },
+    ];
+    const A = ways[0].total, Cn = ways[2].total;
+    const R = { P, rows, ways, extra, extraDays, sumRepl, sumDep, sumAct, sumOrig, origKnown, ref: A, newTotal: Cn };
+
+    /* 对方要价落在哪 */
+    if (P.claim != null) {
+      const c = P.claim;
+      R.band = c <= A ? 'low' : c <= Cn ? 'mid' : 'high';
+      R.overRef = c - A; R.overNew = c - Cn;
+      /* 相当于把东西当成几成新：(要价 − 附加) ÷ 全部买新的 */
+      R.implied = c - extra <= 0 ? '0.0%' : pct1(c - extra, sumRepl);
+      R.impliedOver = c - extra > sumRepl;
+      R.vsOrig = origKnown ? c - (sumOrig + extra) : null;
+    }
+    if (P.offer != null) {
+      R.offerVsRef = P.offer - A;
+      R.offerGap = P.claim != null ? P.claim - P.offer : null;
+    }
+
+    /* 结论 */
+    let head;
+    if (P.claim == null) head = '按实际损失算，赔 ' + yuan(A) + ' 比较站得住；全部买新的是 ' + yuan(Cn) + '。';
+    else if (R.band === 'high') head = '对方要 ' + yuan(P.claim) + '，比全部买新的（' + yuan(Cn) + '）还多 ' + yuan(R.overNew) + '；按实际损失算是 ' + yuan(A) + '。';
+    else if (R.band === 'mid') head = '对方要 ' + yuan(P.claim) + '，在实际损失（' + yuan(A) + '）和全部买新的（' + yuan(Cn) + '）之间，比实际损失多 ' + yuan(R.overRef) + '。';
+    else head = '对方要 ' + yuan(P.claim) + '，不高于按实际损失算的 ' + yuan(A) + '。';
+    R.headline = head;
+
+    const facts = [];
+    if (P.claim != null) {
+      facts.push(R.impliedOver
+        ? '扣掉附加费用后，对方要价是全部买新的 ' + R.implied + '，比新的还贵'
+        : '扣掉附加费用后，对方要价相当于把东西当成 ' + R.implied + ' 新');
+      if (R.vsOrig != null) facts.push(R.vsOrig > 0 ? '比当初买的价（' + yuan(sumOrig + extra) + '）还多 ' + yuan(R.vsOrig) : '不超过当初买的价（' + yuan(sumOrig + extra) + '）');
+    }
+    const fixed = rows.filter((r) => r.how === '按修');
+    if (fixed.length) facts.push(fixed.map((r) => r.name + '修 ' + yuan(r.fix) + ' 比折旧后 ' + yuan(r.dep) + ' 便宜，按修算').join('；'));
+    const worn = rows.filter((r) => r.useFloor);
+    if (worn.length) facts.push(worn.map((r) => r.name + (r.worn ? '已经过了能用年限' : '旧到了下限') + '，只按残值 ' + r.floor + '% 算').join('；'));
+    if (extra > 0) facts.push('附加费用 ' + yuan(extra) + (extraDays > 0 ? '（运费/上门 ' + yuan(P.ship) + ' + 停用 ' + P.days + ' 天 × ' + yuan(P.perDay) + '）' : '（运费/上门）') + '，四种算法都加了');
+    if (P.offer != null) {
+      let t = '你打算出 ' + yuan(P.offer) + '，' + (R.offerVsRef === 0 ? '正好是实际损失' : R.offerVsRef > 0 ? '比实际损失多 ' + yuan(R.offerVsRef) : '比实际损失少 ' + yuan(-R.offerVsRef));
+      if (R.offerGap != null) t += R.offerGap > 0 ? '，离对方要价还差 ' + yuan(R.offerGap) : R.offerGap === 0 ? '，和对方要价一样' : '，比对方要价还多 ' + yuan(-R.offerGap);
+      facts.push(t);
+    }
+    R.facts = facts;
+    return R;
+  }
+
+  /* 建议：都能代进「你打算出」 */
+  function suggestions(s, R) {
+    const out = [];
+    const P = R.P;
+    const cand = [
+      [R.ways[0].total, '按实际损失出 '],
+      [R.ways[1].total, '按折旧后价值出 '],
+      [R.ways[2].total, '按全部买新的出 '],
+    ];
+    const seen = {};
+    for (const [v, t] of cand) {
+      if (v == null || seen[v]) continue; seen[v] = 1;
+      if (P.offer === v) continue;
+      if (P.claim != null && v >= P.claim) continue; /* 不建议出得比对方要的还多 */
+      out.push({ kind: 'offer', value: v, text: t + yuan(v) + (P.claim != null ? '（比对方要价少 ' + yuan(P.claim - v) + '）' : ''), apply: (x) => { x.offer = money(v).replace(/,/g, ''); return x; } });
+    }
+    if (P.claim != null && P.claim > R.ref) {
+      const mid = Math.round((P.claim + R.ref) / 2);
+      if (!seen[mid] && P.offer !== mid && mid < P.claim) out.push({ kind: 'offer', value: mid, text: '各让一半：出 ' + yuan(mid) + '（实际损失和对方要价的中间）', apply: (x) => { x.offer = money(mid).replace(/,/g, ''); return x; } });
+    }
+    return out;
+  }
+
+  function csvCell(v) { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+  const HEAD = ['第几样', '东西', '件数', '当初买的', '现在买新的', '用了/能用', '折旧后', '还剩几成', '修好要', '实际损失', '怎么算'];
+  function tableRows(R) {
+    return R.rows.map((r) => [r.i + 1, r.name, r.qty, r.orig == null ? '不知道' : money(r.orig), money(r.repl), yrs(r.used) + ' / ' + yrs(r.life), money(r.dep), r.newPct, r.fix == null ? '修不了' : money(r.fix), money(r.actual), r.how]);
+  }
+  function toCSV(R, when) {
+    const L = [];
+    L.push(['碰坏了该赔多少', R.P.label, '导出 ' + when].map(csvCell).join(','));
+    L.push(''); L.push('结论,' + csvCell(R.headline));
+    R.facts.forEach((f) => L.push(',' + csvCell(f)));
+    L.push(''); L.push('算法,合计（元）,说明');
+    R.ways.forEach((w) => L.push([w.name, w.total == null ? '算不了' : money(w.total), w.note].map(csvCell).join(',')));
+    L.push(''); L.push(HEAD.map(csvCell).join(','));
+    tableRows(R).forEach((r) => L.push(r.map(csvCell).join(',')));
+    L.push(''); L.push(['附加费用', money(R.extra)].map(csvCell).join(','));
+    L.push(['对方要价', R.P.claim == null ? '没填' : money(R.P.claim)].map(csvCell).join(','));
+    L.push(['你打算出', R.P.offer == null ? '没填' : money(R.P.offer)].map(csvCell).join(','));
+    return '\ufeff' + L.join('\n') + '\n';
+  }
+  function toMD(R, when, sg) {
+    const L = [];
+    L.push('# 碰坏了该赔多少' + (R.P.label ? '：' + R.P.label : ''));
+    L.push(''); L.push('导出时间：' + when + '。价格、年限都是自己填的；直线折旧加残值下限是这页的算法，不是法定标准。');
+    L.push(''); L.push('## 结论'); L.push(''); L.push(R.headline); L.push('');
+    R.facts.forEach((f) => L.push('- ' + f));
+    L.push(''); L.push('## 四种算法'); L.push('');
+    L.push('| 算法 | 合计 | 说明 |'); L.push('|---|---|---|');
+    R.ways.forEach((w) => L.push('| ' + w.name + ' | ' + (w.total == null ? '算不了' : yuan(w.total)) + ' | ' + w.note + ' |'));
+    L.push(''); L.push('## 每一样'); L.push('');
+    L.push('| ' + HEAD.join(' | ') + ' |'); L.push('|' + HEAD.map(() => '---').join('|') + '|');
+    tableRows(R).forEach((r) => L.push('| ' + r.map((v) => String(v).replace(/\|/g, '/')).join(' | ') + ' |'));
+    if (sg && sg.length) { L.push(''); L.push('## 可以怎么还价'); L.push(''); sg.forEach((x) => L.push('- ' + x.text)); }
+    L.push(''); L.push('> 不判断谁有责任、店规或合同怎么约定、东西有没有纪念或收藏价值；真有争议请找对方协商或咨询专业人士。');
+    return L.join('\n') + '\n';
+  }
+  function toJSON(R, s) {
+    return { app: '碰坏了该赔多少', input: s, result: {
+      ways: R.ways.map((w) => ({ key: w.k, name: w.name, total: w.total == null ? null : money(w.total).replace(/,/g, '') })),
+      extra: money(R.extra).replace(/,/g, ''), claim: R.P.claim == null ? null : money(R.P.claim).replace(/,/g, ''),
+      band: R.band || null, implied: R.implied || null, offer: R.P.offer == null ? null : money(R.P.offer).replace(/,/g, ''),
+      items: R.rows.map((r) => ({ n: r.i + 1, name: r.name, qty: r.qty, orig: r.orig == null ? null : r.orig / 100, repl: r.repl / 100, dep: r.dep / 100, newPct: r.newPct, fix: r.fix == null ? null : r.fix / 100, actual: r.actual / 100, how: r.how })),
+    } };
+  }
+
+  const it = (name, qty, buy, now, used, life, floor, fix) => ({ name, qty: String(qty), buy: String(buy), now: String(now), used: String(used), life: String(life), floor: String(floor), fix: String(fix) });
+  const DEFAULT = {
+    label: '借住朋友家碰倒了玄关摆件（虚构）', ship: '20', days: '', perDay: '', claim: '1200', offer: '',
+    items: [it('陶瓷摆件', 1, 680, 720, 3, 10, 30, ''), it('木底座', 1, 120, 150, 3, 8, 20, 40)],
+  };
+  const PRESETS = [
+    ['默认：碰倒玄关摆件', DEFAULT],
+    ['租房：洗衣机门坏了', { label: '租房洗衣机门把手断了（虚构）', ship: '50', days: '5', perDay: '15', claim: '1500', offer: '',
+      items: [it('滚筒洗衣机', 1, 2600, 2400, 6, 8, 10, 260)] }],
+    ['聚餐：摔了一套杯子', { label: '聚会摔了玻璃杯（虚构）', ship: '', days: '', perDay: '', claim: '240', offer: '',
+      items: [it('玻璃杯', 4, 35, 39, 1, 5, 40, ''), it('杯垫', 4, '', 8, 1, 3, 0, '')] }],
+    ['借相机：镜头摔了', { label: '借朋友相机镜头摔裂（虚构）', ship: '30', days: '', perDay: '', claim: '3000', offer: '2000',
+      items: [it('变焦镜头', 1, 4999, 4299, 2, 8, 30, 1350), it('UV 镜', 1, 199, 159, 2, 5, 0, '')] }],
+  ];
+
+  const API = { InputError, parse, parseMoney, parseYears, calculate, suggestions, depOf, divRound, money, yuan, pct1, toCSV, toMD, toJSON, tableRows, HEAD, DEFAULT, PRESETS, MAX_ITEMS, MIN_ITEMS, MAX_MONEY, MAX_QTY, MAX_YEARS };
+  root.AppCore = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+  </script>
+  <script>
+/* 碰坏了该赔多少 · 界面层 */
+(function () {
+  'use strict';
+  const C = window.AppCore;
+  const KEY = 'break-what-pay:v1';
+  const NAME = '碰坏了该赔多少';
+  const TOP = ['label', 'claim', 'offer', 'ship', 'days', 'perDay'];
+  const F = ['name', 'qty', 'buy', 'now', 'used', 'life', 'floor', 'fix'];
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const FF = '"PingFang SC","Microsoft YaHei",sans-serif';
+  let state = copy(C.DEFAULT);
+  let last = null;
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式忽略 */ } }
+  function load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!o || typeof o !== 'object' || Array.isArray(o) || !Array.isArray(o.items) || o.items.length > C.MAX_ITEMS) return null;
+      const s = {};
+      for (const k of TOP) { if (o[k] != null && typeof o[k] === 'object') return null; s[k] = o[k] == null ? '' : String(o[k]).slice(0, 60); }
+      s.items = [];
+      for (const x of o.items) {
+        if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+        const t = {};
+        for (const f of F) { if (x[f] != null && typeof x[f] === 'object') return null; t[f] = x[f] == null ? '' : String(x[f]).slice(0, 60); }
+        s.items.push(t);
+      }
+      return s;
+    } catch (e) { return null; }
+  }
+  function fillTop() { TOP.forEach((k) => { $(k).value = state[k]; }); }
+
+  /* —— 赔偿单：结构变化时重建，改数字时只更新读数（不丢焦点） —— */
+  const LAB = { buy: '买的时候单价（可空）', now: '现在买同款单价', used: '用了几年', life: '能用几年', floor: '旧了最少值几成 %', fix: '修好要（空=修不了）' };
+  function inp(i, f, x, extra) { return '<input id="' + f + '-' + i + '" data-f="' + f + '" data-i="' + i + '" ' + (extra || '') + ' value="' + esc(x[f]) + '">'; }
+  function buildItems() {
+    const n = state.items.length;
+    $('items').innerHTML = state.items.map((x, i) => '<div class="item" data-i="' + i + '">' +
+      '<div class="top"><div class="no">' + (i + 1) + '</div>' +
+      '<div><label for="name-' + i + '">东西</label>' + inp(i, 'name', x, 'maxlength="40"') + '</div>' +
+      '<div><label for="qty-' + i + '">件数</label>' + inp(i, 'qty', x, 'inputmode="numeric"') + '</div>' +
+      '<button class="ghost mini del" data-act="del" data-i="' + i + '"' + (n <= C.MIN_ITEMS ? ' disabled' : '') + '>删这样</button></div>' +
+      '<div class="f">' + ['buy', 'now', 'used', 'life', 'floor', 'fix'].map((f) => '<div><label for="' + f + '-' + i + '">' + LAB[f] + '</label>' + inp(i, f, x, 'inputmode="decimal"') + '</div>').join('') + '</div>' +
+      '<div class="bar" id="bar-' + i + '"></div><div class="line" id="ln-' + i + '"></div></div>').join('');
+    $('addItem').disabled = n >= C.MAX_ITEMS;
+  }
+  function paintItems(R) {
+    state.items.forEach((x, i) => {
+      const bar = $('bar-' + i), ln = $('ln-' + i);
+      if (!R) { bar.innerHTML = ''; ln.textContent = ''; return; }
+      const r = R.rows[i];
+      bar.innerHTML = '<i style="width:' + Math.min(100, r.dep / r.repl * 100) + '%"></i>';
+      const cls = r.how === '按修' ? 'how fix' : r.useFloor ? 'how floor' : 'how';
+      const tag = r.how === '按修' ? '按修' : r.useFloor ? '按残值下限' : '按折旧';
+      ln.innerHTML = '买新的 ' + C.yuan(r.repl) + ' → 还剩 ' + r.newPct + ' → 折旧后 ' + C.yuan(r.dep) + (r.fix != null ? '；修好 ' + C.yuan(r.fix) : '') + '　实际损失 <b>' + C.yuan(r.actual) + '</b><span class="' + cls + '">' + tag + '</span>';
+    });
+    if (!R) { $('sums').innerHTML = ''; return; }
+    let h = '';
+    if (R.extra > 0) h += '<div class="sr"><span>附加费用（运费/上门 + 停用）</span><span>' + C.yuan(R.extra) + '</span></div>';
+    h += '<div class="sr ref"><span>按实际损失 合计</span><span>' + C.yuan(R.ways[0].total) + '</span></div>';
+    R.ways.slice(1).forEach((w) => { h += '<div class="sr"><span>' + w.name + '</span><span>' + (w.total == null ? '算不了（有一样没填买入价）' : C.yuan(w.total)) + '</span></div>'; });
+    if (R.P.claim != null) h += '<div class="sr claim"><span>对方要价</span><span>' + C.yuan(R.P.claim) + '</span></div>';
+    if (R.P.offer != null) h += '<div class="sr"><span>你打算出</span><span>' + C.yuan(R.P.offer) + '</span></div>';
+    $('sums').innerHTML = h;
+  }
+
+  function tblHTML(R) {
+    let h = '<tr>' + C.HEAD.map((x) => '<th>' + esc(x) + '</th>').join('') + '</tr>';
+    C.tableRows(R).forEach((r) => { h += '<tr>' + r.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>'; });
+    return h;
+  }
+
+  /* —— 一把尺子：四种算法 + 要价 + 打算出 —— */
+  function drawRuler(g, R, W, H, fs) {
+    g.fillStyle = '#fbfcfd'; g.fillRect(0, 0, W, H);
+    const pts = R.ways.filter((w) => w.total != null).map((w) => ({ v: w.total, t: w.name, c: '#24527a' }));
+    if (R.P.claim != null) pts.push({ v: R.P.claim, t: '对方要价', c: '#b3362b', line: true });
+    if (R.P.offer != null) pts.push({ v: R.P.offer, t: '你打算出', c: '#1f6b3a', line: true });
+    const maxV = Math.max(1, ...pts.map((p) => p.v));
+    const L = 14, Rm = 14, pw = W - L - Rm, axisY = Math.round(H * 0.5);
+    const X = (v) => L + pw * v / maxV;
+    g.strokeStyle = '#9aa5b0'; g.lineWidth = 2; g.beginPath(); g.moveTo(L, axisY); g.lineTo(W - Rm, axisY); g.stroke();
+    /* 标签：先试两行（名字 / 金额），挤不下就改一行，层数按可用高度封顶，避免溢出画布或叠字 */
+    pts.sort((a, b) => a.v - b.v);
+    const lh = fs + 4, tickH = fs + 12;
+    const spaceUp = axisY - 20, spaceDn = H - axisY - tickH - 4;
+    function layout(two) {
+      const rowsUp = [], rowsDn = [], out = []; let fit = true;
+      for (const p of pts) {
+        const x = X(p.v); g.font = (p.line ? 'bold ' : '') + fs + 'px ' + FF;
+        const texts = two ? [p.t, C.yuan(p.v)] : [p.t + ' ' + C.yuan(p.v)];
+        const w = Math.max(...texts.map((t) => g.measureText(t).width)) + 6, h = lh * texts.length;
+        const up = !!p.line, rows = up ? rowsUp : rowsDn, cap = Math.max(1, Math.floor((up ? spaceUp : spaceDn) / h));
+        const lx = Math.min(W - Rm - w / 2, Math.max(L + w / 2, x));
+        let lv = 0; while (rows[lv] != null && rows[lv] > lx - w / 2) lv++;
+        if (lv >= cap) { fit = false; lv = cap - 1; }
+        rows[lv] = Math.max(rows[lv] || -1e9, lx + w / 2);
+        const by = up ? axisY - 20 - (lv + 1) * h : axisY + tickH + lv * h;
+        out.push({ p, x, lx, by, w, h, texts, up });
+      }
+      return { out, fit };
+    }
+    let Lo = layout(true); if (!Lo.fit) Lo = layout(false);
+    for (const o of Lo.out) {
+      const p = o.p;
+      if (p.line) { g.strokeStyle = p.c; g.lineWidth = 2; g.beginPath(); g.moveTo(o.x, axisY - 16); g.lineTo(o.x, axisY + 16); g.stroke(); }
+      else { g.fillStyle = p.c; g.beginPath(); g.arc(o.x, axisY, 5, 0, 7); g.fill(); }
+      g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1; g.beginPath(); g.moveTo(o.x, o.up ? axisY - 16 : axisY + 6); g.lineTo(o.lx, o.up ? o.by + o.h : o.by); g.stroke();
+    }
+    for (const o of Lo.out) {
+      g.font = (o.p.line ? 'bold ' : '') + fs + 'px ' + FF;
+      g.fillStyle = '#fbfcfd'; g.fillRect(o.lx - o.w / 2, o.by, o.w, o.h);
+      g.fillStyle = o.p.c; g.textAlign = 'center'; g.textBaseline = 'top';
+      o.texts.forEach((t, k) => g.fillText(t, o.lx, o.by + k * lh));
+    }
+    /* 刻度：按标签宽度决定分几格，最后画、垫底色 */
+    g.font = fs + 'px ' + FF; g.textBaseline = 'top';
+    const tw0 = g.measureText(C.yuan(Math.round(maxV / 100) * 100)).width + 16;
+    const nq = Math.max(1, Math.min(4, Math.floor(pw / (tw0 * 1.5))));
+    for (let q = 0; q <= nq; q++) {
+      const v = maxV * q / nq, x = X(v), t = C.yuan(Math.round(v / 100) * 100), tw = g.measureText(t).width;
+      g.textAlign = q === 0 ? 'left' : q === nq ? 'right' : 'center';
+      const x0 = q === 0 ? x : q === nq ? x - tw : x - tw / 2;
+      g.fillStyle = '#fbfcfd'; g.fillRect(x0 - 2, axisY + 8, tw + 4, fs + 2);
+      g.fillStyle = '#66707a'; g.fillRect(x - 0.5, axisY, 1, 6); g.fillText(t, x, axisY + 9);
+    }
+  }
+  function sized(id, hDesk, hMob) {
+    const cv = $(id), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = W < 560 ? hMob : hDesk;
+    cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g, W, H, fs: W < 560 ? 10 : 12 };
+  }
+  function renderCanvas(R) { const c = sized('ruler', 230, 250); drawRuler(c.g, R, c.W, c.H, c.fs); }
+
+  function sugList(sg) {
+    $('sugCard').style.display = sg.length ? '' : 'none';
+    $('sugs').innerHTML = sg.map((s, k) => '<div class="sug"><span>' + esc(s.text) + '</span><button class="ghost" data-k="' + k + '">代回</button></div>').join('');
+    [].forEach.call($('sugs').querySelectorAll('button'), (b) => b.addEventListener('click', () => { state = sg[+b.dataset.k].apply(copy(state)); fillTop(); buildItems(); run(); }));
+  }
+
+  function run() {
+    document.querySelectorAll('.bad').forEach((el) => el.classList.remove('bad'));
+    $('error').style.display = 'none';
+    try {
+      const R = C.calculate(state);
+      const sg = C.suggestions(state, R);
+      $('out').style.display = ''; $('headCard').style.display = '';
+      $('title').textContent = state.label && String(state.label).trim() ? '结论 · ' + String(state.label).trim() : '结论';
+      $('big').innerHTML = esc(R.headline).replace(/¥[0-9,.]+/, (m) => '<b>' + m + '</b>');
+      $('facts').innerHTML = R.facts.map((f) => '<li>' + esc(f) + '</li>').join('');
+      $('tbl').innerHTML = tblHTML(R);
+      last = { r: R, sg };
+      paintItems(R); renderCanvas(R); sugList(sg);
+    } catch (e) {
+      last = null;
+      if (e.field && $(e.field)) $(e.field).classList.add('bad');
+      $('error').textContent = '算不了：' + e.message; $('error').style.display = 'block';
+      $('out').style.display = 'none'; $('headCard').style.display = 'none';
+      paintItems(null);
+    }
+    save();
+  }
+
+  /* ── 导出 ── */
+  function stamp() { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+  function fitText(g, t, w) { let s = String(t); if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; }
+  function wrap(g, t, w) {
+    const NOHEAD = '，。、；：！？）」』”%·→｜/';
+    const out = []; let line = [];
+    const toks = String(t).match(/¥?[0-9][0-9.,:%]*|[A-Za-z_][A-Za-z0-9_.\-]*|[\s\S]/g) || [];
+    const width = (a) => g.measureText(a.join('')).width;
+    for (const tk of toks) {
+      if (line.length && width(line.concat([tk])) > w) {
+        const carry = [tk];
+        while (line.length > 1 && (NOHEAD.indexOf(carry[0][0]) >= 0 || '（「『“'.indexOf(line[line.length - 1]) >= 0)) carry.unshift(line.pop());
+        out.push(line.join(''));
+        line = carry; if (/^\s+$/.test(line[0])) line.shift();
+      } else line.push(tk);
+    }
+    if (line.length) out.push(line.join('')); return out;
+  }
+  function drawPNG(Lx) {
+    const R = Lx.r;
+    const Wd = 1080, H = 1350, X = 72, TW = 936;
+    const cv = document.createElement('canvas'); cv.width = Wd; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#e9ecef'; g.fillRect(0, 0, Wd, H);
+    g.fillStyle = '#fffdf6'; g.fillRect(40, 40, Wd - 80, H - 80);
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#66707a'; g.font = '22px ' + FF;
+    g.fillText(fitText(g, NAME + (R.P.label ? ' · ' + R.P.label : ''), TW), X, 96);
+    g.fillStyle = '#1f2328'; let bf = 40; g.font = 'bold ' + bf + 'px ' + FF;
+    let ls = wrap(g, R.headline, TW);
+    while (bf > 28 && ls.length > 2) { bf -= 2; g.font = 'bold ' + bf + 'px ' + FF; ls = wrap(g, R.headline, TW); }
+    let y = 160;
+    ls.slice(0, 3).forEach((l) => { g.fillText(l, X, y); y += bf + 12; });
+    y += 4;
+    g.save(); g.translate(X, y); drawRuler(g, R, TW, 250, 19); g.restore(); y += 276;
+    /* 单据 */
+    g.strokeStyle = '#2b2b2b'; g.lineWidth = 2; g.beginPath(); g.moveTo(X, y); g.lineTo(X + TW, y); g.stroke(); y += 12;
+    const n = R.rows.length, rowH = Math.max(30, Math.min(54, Math.floor(360 / n)));
+    const nf = Math.min(22, rowH - 8);
+    g.textBaseline = 'middle';
+    for (const r of R.rows) {
+      const cy = y + rowH / 2;
+      g.font = nf + 'px ' + FF; g.fillStyle = '#1f2328'; g.textAlign = 'left';
+      g.fillText(fitText(g, (r.i + 1) + '. ' + r.name + (r.qty > 1 ? ' ×' + r.qty : ''), 330), X, cy);
+      const mid = r.how === '按修' ? '修 ' + C.yuan(r.fix) : r.newPct + ' 新';
+      g.fillStyle = '#66707a'; g.fillText(fitText(g, '新 ' + C.yuan(r.repl) + ' · ' + mid, 340), X + 340, cy);
+      g.textAlign = 'right'; g.fillStyle = '#1f2328'; g.font = 'bold ' + nf + 'px ' + FF;
+      g.fillText(fitText(g, C.yuan(r.actual), 240), X + TW, cy);
+      g.strokeStyle = '#cfc5a8'; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X, y + rowH); g.lineTo(X + TW, y + rowH); g.stroke(); g.setLineDash([]);
+      y += rowH;
+    }
+    y += 10;
+    const sumRow = (t, v, bold, col) => { g.textAlign = 'left'; g.fillStyle = col || '#1f2328'; g.font = (bold ? 'bold 26px ' : '22px ') + FF; g.fillText(t, X, y + 18); g.textAlign = 'right'; g.fillText(v, X + TW, y + 18); y += bold ? 42 : 34; };
+    if (R.extra > 0) sumRow('附加费用', C.yuan(R.extra));
+    g.strokeStyle = '#2b2b2b'; g.lineWidth = 2; g.beginPath(); g.moveTo(X, y); g.lineTo(X + TW, y); g.stroke(); y += 6;
+    sumRow('按实际损失 合计', C.yuan(R.ways[0].total), true);
+    R.ways.slice(1).forEach((w) => sumRow(w.name, w.total == null ? '算不了' : C.yuan(w.total), false, '#4b5560'));
+    if (R.P.claim != null) sumRow('对方要价' + (R.implied ? (R.impliedOver ? '（是买新的 ' + R.implied + '）' : '（相当于 ' + R.implied + ' 新）') : ''), C.yuan(R.P.claim), true, '#b3362b');
+    if (R.P.offer != null && y < H - 140) sumRow('你打算出', C.yuan(R.P.offer), false, '#1f6b3a');
+    /* 余下空间放要点（放不下就停） */
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; y += 26; g.font = '21px ' + FF; g.fillStyle = '#1f2328';
+    for (const f of R.facts) { const ls2 = wrap(g, '· ' + f, TW); if (y + ls2.length * 30 > H - 116) break; ls2.forEach((l) => { g.fillText(l, X, y); y += 30; }); y += 4; }
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#66707a'; g.font = '18px ' + FF;
+    ['直线折旧 + 残值下限是这页的算法，不是法定标准；不判断谁有责任。', '默认数据为虚构示例，不是任何商品的真实价格。'].forEach((l, i) => g.fillText(fitText(g, l, TW), X, H - 86 + i * 28));
+    return Promise.resolve(cv);
+  }
+  function backup() { const j = C.toJSON(last.r, copy(state)); j.version = 1; j.savedAt = stamp(); return j; }
+
+  function init() {
+    let dt = null;
+    const later = () => { save(); clearTimeout(dt); dt = setTimeout(run, 200); };
+    TOP.forEach((k) => $(k).addEventListener('input', () => { state[k] = $(k).value; later(); }));
+    $('items').addEventListener('input', (e) => {
+      const t = e.target, i = +t.dataset.i, f = t.dataset.f; if (!f || !state.items[i]) return;
+      state.items[i][f] = t.value; later();
+    });
+    $('items').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-act]'); if (!b) return;
+      const i = +b.dataset.i;
+      if (b.dataset.act === 'del' && state.items.length > C.MIN_ITEMS) { state.items.splice(i, 1); buildItems(); run(); }
+    });
+    $('addItem').addEventListener('click', () => { if (state.items.length >= C.MAX_ITEMS) return; state.items.push({ name: '新的一样', qty: '1', buy: '', now: '100', used: '1', life: '5', floor: '10', fix: '' }); buildItems(); run(); });
+    C.PRESETS.forEach((p) => {
+      const b = document.createElement('button'); b.className = 'ghost'; b.textContent = p[0];
+      b.addEventListener('click', () => { state = copy(p[1]); fillTop(); buildItems(); run(); });
+      $('presets').appendChild(b);
+    });
+    $('reset').addEventListener('click', () => { state = copy(C.DEFAULT); fillTop(); buildItems(); run(); });
+    $('dlCSV').addEventListener('click', () => { if (last) download(NAME + '.csv', new Blob([C.toCSV(last.r, stamp())], { type: 'text/csv;charset=utf-8' })); });
+    $('dlMD').addEventListener('click', () => { if (last) download(NAME + '.md', new Blob([C.toMD(last.r, stamp(), last.sg)], { type: 'text/markdown;charset=utf-8' })); });
+    $('dlJSON').addEventListener('click', () => { if (last) download(NAME + '-备份.json', new Blob([JSON.stringify(backup(), null, 2)], { type: 'application/json' })); });
+    $('dlPNG').addEventListener('click', () => { if (last) drawPNG(last).then((cv2) => cv2.toBlob((b) => download(NAME + '-1080x1350.png', b), 'image/png')); });
+    let rt = null; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (last) renderCanvas(last.r); }, 150); });
+    state = load() || copy(C.DEFAULT);
+    fillTop(); buildItems(); run();
+    window.__ex = { last: () => last, state: () => state, presets: C.PRESETS, DEFAULT: C.DEFAULT, drawPNG, backup };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+  </script>
+</body>
+</html>
